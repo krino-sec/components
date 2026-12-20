@@ -1,0 +1,4 @@
+rules:
+  # It asks for `$/path` in place of `./path`, which actionlint 1.7.12 refuses.
+  self-repository:
+    disable: true

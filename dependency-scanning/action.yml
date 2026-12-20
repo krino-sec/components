@@ -1,0 +1,21 @@
+name: Krino dependency scanning
+description: Write a CycloneDX SBOM for each lockfile in the repository, for Krino to read.
+
+inputs:
+  suffix:
+    description: >-
+      Added to the artefact's name, as krino-dependency-sboms-<suffix>. Only needed when a workflow
+      runs this more than once.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/scan.sh"'
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: krino-dependency-sboms${{ inputs.suffix && format('-{0}', inputs.suffix) }}
+        path: ${{ steps.scan.outputs.directory }}
+        if-no-files-found: error

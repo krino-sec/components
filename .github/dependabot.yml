@@ -21,3 +21,10 @@ updates:
       default-days: 14
     commit-message:
       prefix: chore
+  # Krino's own image, so its fixes don't wait. Merging an update releases the action.
+  - package-ecosystem: docker
+    directory: /dependency-scanning
+    schedule:
+      interval: daily
+    commit-message:
+      prefix: fix
