@@ -14,4 +14,5 @@ Public GitHub Actions that run in customers' pipelines. A flaw here is a flaw in
 ## Conventions
 
 - British English. Wrap at 100 characters.
-- Conventional Commits. The pull request title becomes the commit on `main` and decides the release.
+- Conventional Commits. Each commit lands on `main` as written and decides the release.
+- No squashing. Rebase onto `main` and keep the history linear.
