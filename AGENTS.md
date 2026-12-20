@@ -5,7 +5,8 @@ Public GitHub Actions that run in customers' pipelines. A flaw here is a flaw in
 ## Rules
 
 - Pin every action, image and tool by commit SHA, digest or checksum, to a release at least two weeks
-  old.
+  old. Krino's own image, `ghcr.io/krino-sec/dependency-scanner`, is pinned too, but needn't wait.
+- No npm package runs in a job that can write to the repository.
 - Never wrap `trivy-action` or `setup-trivy`.
 - No Krino credentials and no calls to Krino. Package names never leave the customer's CI.
 - No input may drop findings.
