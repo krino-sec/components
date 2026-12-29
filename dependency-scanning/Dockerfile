@@ -1,2 +1,2 @@
 # Never built. It pins the image that scan.sh runs, where Dependabot can update it.
-FROM ghcr.io/krino-sec/dependency-scanner:0.1.0@sha256:b939b69b8ab5eed7d45599715148814c7e45137963bf18c662957b7e07aa77a9
+FROM ghcr.io/krino-sec/dependency-scanner:0.2.0@sha256:1a02bdef22778a3918d4832308f8ebb11fa8615a12f4fd1644eb302e03a79972
