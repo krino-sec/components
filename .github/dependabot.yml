@@ -21,6 +21,15 @@ updates:
       default-days: 14
     commit-message:
       prefix: chore
+  # Aqua's image, so it waits. CI checks its signature.
+  - package-ecosystem: docker
+    directory: /container-scanning
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: fix
   # Krino's own image, so its fixes don't wait. Merging an update releases the action.
   - package-ecosystem: docker
     directory: /dependency-scanning
