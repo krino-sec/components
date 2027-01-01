@@ -1,0 +1,21 @@
+Package: libssl3
+Status: install ok installed
+Architecture: amd64
+Source: openssl
+Version: 3.0.9-1
+Maintainer: Example <nobody@example.com>
+Description: Synthetic entry
+
+Package: tar
+Status: install ok installed
+Architecture: amd64
+Version: 1.34+dfsg-1.2
+Maintainer: Example <nobody@example.com>
+Description: Synthetic entry
+
+Package: kw-example
+Status: install ok installed
+Architecture: amd64
+Version: 1.0-1
+Maintainer: Example <nobody@example.com>
+Description: Synthetic entry with no findings

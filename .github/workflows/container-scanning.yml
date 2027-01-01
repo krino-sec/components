@@ -1,0 +1,136 @@
+name: Container scanning
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# The ruleset requires checks by name, so no job here shares one with another workflow.
+jobs:
+  trivy-signature:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Here, rather than in every scan, since the action pins the digest that this checks.
+      - name: Aqua signed the Trivy image the action pins
+        run: |
+          trivy=$(sed -nE 's/^FROM (ghcr\.io\/aquasecurity\/trivy:[0-9.]+@sha256:[0-9a-f]{64})$/\1/p' \
+            container-scanning/Dockerfile)
+          test -n "$trivy"
+          version=${trivy#*:}
+          release=https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml
+          docker run --rm "$COSIGN" verify "$trivy" \
+            --certificate-identity "$release@refs/tags/v${version%@*}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+        env:
+          COSIGN: ghcr.io/sigstore/cosign/cosign:v3.1.5@sha256:191099139868a6cd02abae63f2919e0915dcaa7bcc22bda6fbd11fd0dd5599e7
+
+  # One image that was never pushed and one that is only in a registry, as one repository's two.
+  container-scan:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    services:
+      registry:
+        image: registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e
+        ports:
+          - 5000:5000
+    env:
+      IMAGE: localhost:5000/example-org/shop
+      # What a repository might set to shorten Trivy's list. None of it may reach the scan.
+      TRIVY_SEVERITY: CRITICAL
+      TRIVY_IGNORE_UNFIXED: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ask for fewer findings in a file too
+        run: |
+          printf 'severity: [CRITICAL]\nvulnerability:\n  ignore-unfixed: true\n' > trivy.yaml
+      - name: Build two images, and leave one only in the registry
+        id: build
+        run: |
+          docker build --tag "$IMAGE/local:1" tests/container-scanning/image
+          docker build --tag "$IMAGE/pushed:1" --build-arg VARIANT=two tests/container-scanning/image
+          docker push "$IMAGE/pushed:1"
+          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE/pushed:1")
+          docker image rm "$IMAGE/pushed:1"
+          echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
+      - id: local
+        uses: ./container-scanning
+        with:
+          image: ${{ env.IMAGE }}/local:1
+          suffix: local-${{ matrix.runner }}
+      - uses: ./container-scanning
+        with:
+          image: ${{ env.IMAGE }}/pushed:1
+          suffix: pushed-${{ matrix.runner }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: krino-scan-*-${{ matrix.runner }}
+          path: ${{ runner.temp }}/downloaded
+      - name: Each artefact keeps to the contract
+        run: |
+          scans=$RUNNER_TEMP/downloaded
+          check=tests/container-scanning/check.mjs
+          node "$check" "$scans/krino-scan-local-$LABEL" "$IMAGE/local:1" os
+          node "$check" "$scans/krino-scan-pushed-$LABEL" "$IMAGE/pushed:1@$DIGEST" os
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          LABEL: ${{ matrix.runner }}
+      - name: The outputs name the files
+        run: test -s "$REPORT" && test -s "$SBOM"
+        env:
+          REPORT: ${{ steps.local.outputs.report }}
+          SBOM: ${{ steps.local.outputs.sbom }}
+
+  # The Java database is downloaded only when an image needs it.
+  container-java:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build an image with a Java archive
+        run: |
+          mkdir "$RUNNER_TEMP/java"
+          python3 tests/container-scanning/make-jar.py "$RUNNER_TEMP/java/app.jar"
+          printf 'FROM scratch\nCOPY app.jar /app/\n' |
+            docker build --tag example.com/java:1 --file - "$RUNNER_TEMP/java"
+      - uses: ./container-scanning
+        with:
+          image: example.com/java:1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: krino-scan
+          path: ${{ runner.temp }}/downloaded
+      - run: >-
+          node tests/container-scanning/check.mjs "$RUNNER_TEMP/downloaded" example.com/java:1 java
+
+  container-refused:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: missing
+        uses: ./container-scanning
+        continue-on-error: true
+        with:
+          image: localhost:5000/example-org/missing:1
+          suffix: missing
+      - id: unsafe
+        uses: ./container-scanning
+        continue-on-error: true
+        with:
+          image: example.com/api:1,readonly=false
+          suffix: unsafe
+      - name: Neither gives a scan
+        run: test "$MISSING $UNSAFE" = "failure failure"
+        env:
+          MISSING: ${{ steps.missing.outcome }}
+          UNSAFE: ${{ steps.unsafe.outcome }}

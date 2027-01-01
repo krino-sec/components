@@ -1,0 +1,46 @@
+name: Krino container scanning
+description: Scan an image with Trivy and keep every finding, with an SBOM, for Krino to read.
+
+inputs:
+  image:
+    description: >-
+      The image to scan, with its registry, such as ghcr.io/example-org/api:1.2.3. The runner's own
+      Docker is asked for it first, then its registry.
+    required: true
+  suffix:
+    description: >-
+      Added to the artefact's name, as krino-scan-<suffix>. Needed when a workflow scans more than
+      one image.
+    default: ""
+  db-repository:
+    description: >-
+      Where to get Trivy's vulnerability database, if not from Trivy's own mirrors. It must allow
+      pulls without signing in.
+    default: ""
+  java-db-repository:
+    description: The same for Trivy's Java database, which is used only when an image needs it.
+    default: ""
+
+outputs:
+  report:
+    description: The path of Trivy's JSON report, for later steps of the same job.
+    value: ${{ steps.scan.outputs.directory }}/trivy.json
+  sbom:
+    description: The path of the image's CycloneDX SBOM, for later steps of the same job.
+    value: ${{ steps.scan.outputs.directory }}/sbom.cdx.json
+
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/scan.sh"'
+      env:
+        KRINO_IMAGE: ${{ inputs.image }}
+        KRINO_DB_REPOSITORY: ${{ inputs.db-repository }}
+        KRINO_JAVA_DB_REPOSITORY: ${{ inputs.java-db-repository }}
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: krino-scan${{ inputs.suffix && format('-{0}', inputs.suffix) }}
+        path: ${{ steps.scan.outputs.directory }}
+        if-no-files-found: error
