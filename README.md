@@ -51,8 +51,8 @@ each and give each a `suffix`. With `suffix: worker`, the name is `krino-scan-wo
 
 ## Dependency scanning
 
-Writes a CycloneDX SBOM for each lockfile in a repository, and keeps them as a workflow artefact.
-Krino can't read them from GitHub yet. That is being built.
+Writes a CycloneDX SBOM for each lockfile in a repository, and keeps them as a workflow artefact,
+for Krino to read.
 
 ```yaml
 name: Dependency scanning
